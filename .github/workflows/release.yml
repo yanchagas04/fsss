@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Evita dois releases ao mesmo tempo se vierem pushes em sequência
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Definir versão
+        id: version
+        run: |
+          # Mantém major.minor do pyproject.toml e usa o número da execução como patch
+          base=$(uv version --short)
+          major_minor=$(echo "$base" | cut -d. -f1,2)
+          version="${major_minor}.${GITHUB_RUN_NUMBER}"
+          # Altera só a cópia do CI; nada é commitado de volta
+          uv version "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Gerar pacote
+        run: uv build
+
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "v${{ steps.version.outputs.version }}" \
+            --generate-notes
