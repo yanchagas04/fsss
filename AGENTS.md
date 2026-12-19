@@ -28,14 +28,20 @@ Versões travadas no `uv.lock`: aiortc 1.17.2, av 19.1.0, mss 10.2.0, numpy 2.5.
 - `main()` (`src/fsss/__init__.py`) é hoje um roteiro de teste: lista monitores, mede desempenho
   e grava 10 s do monitor 1.
 
-**Ainda não feito: transmissão.** O `aiortc` está nas dependências, mas nenhum arquivo o importa.
-Faltam:
-1. Um `VideoStreamTrack` do aiortc que entregue quadros do mss.
-2. Sinalização (troca de SDP offer/answer entre emissor e receptor). Ainda não foi escolhido o meio
-   (HTTP, WebSocket, copiar e colar etc.).
-3. O lado receptor (navegador ou outro cliente aiortc).
-4. Uma CLI ou config no lugar do `main()` fixo (monitor, fps, escala, modo).
-5. Testes: ainda não existe nenhum, nem pytest nas dependências.
+**Feito: transmissão** (`src/fsss/services/share_screen.py`)
+- `ScreenShareTrack`: `MediaStreamTrack` de vídeo; thread produtora com o próprio `mss.MSS`,
+  PTS pelo relógio (90 kHz), publica o quadro mais recente no event loop.
+- `ShareScreenService`: servidor aiohttp (`GET /` serve `src/fsss/web/index.html`;
+  `POST /offer` faz a sinalização SDP). Espectadores dividem a captura via `MediaRelay`.
+  `start_sharing()`/`stop_sharing()` são `async`; `run()` bloqueia até Ctrl+C.
+- Receptor: página HTML no navegador (`RTCPeerConnection` recvonly, espera o ICE completo).
+- `main()` é uma CLI argparse (`--monitor`, `--fps`, `--scale`, `--host`, `--port`).
+
+**Ainda não feito:**
+1. Autenticação/senha no servidor (hoje escuta em `0.0.0.0` sem controle de acesso) e TURN.
+2. Testes: ainda não existe nenhum, nem pytest nas dependências. A transmissão foi verificada com
+   um script descartável (cliente aiortc + captura sintética), sem capturar a tela real.
+3. Captura em Wayland (PipeWire/portal) — não verificada com a tela real.
 
 O `README.md` descreve instalação, uso e depuração; atualize-o junto com mudanças de uso.
 `transmissao.zip` é um backup antigo, de antes da refatoração para
@@ -45,11 +51,13 @@ O `README.md` descreve instalação, uso e depuração; atualize-o junto com mud
 
 ```
 src/fsss/
-  __init__.py            # main(): roteiro de teste da captura
+  __init__.py            # main(): CLI que inicia o compartilhamento
   __main__.py            # permite `python -m fsss`
   services/
-    __init__.py          # reexporta ScreenCaptureService
+    __init__.py          # reexporta ScreenCaptureService e ShareScreenService
     screen_capture.py    # captura, print, benchmark e gravação (mss + av)
+    share_screen.py      # transmissão WebRTC (aiortc + aiohttp)
+  web/index.html         # página receptora servida pelo app
 data/                    # saída de prints e vídeos (gerada; não versionar conteúdo)
 .vscode/                 # tasks.json (uv sync) e launch.json (debugpy, módulo fsss)
 ```
@@ -60,7 +68,7 @@ Novos serviços entram em `src/fsss/services/` e são reexportados em `services/
 
 ```bash
 uv sync              # cria .venv e instala dependências
-uv run fsss          # roda main() (captura a tela de verdade e grava 10 s em data/)
+uv run fsss          # inicia o compartilhamento (captura a tela de verdade; Ctrl+C para)
 uv run python -m fsss
 uv add <pacote>      # adicionar dependência (atualiza pyproject.toml e uv.lock)
 ```
@@ -68,7 +76,7 @@ uv add <pacote>      # adicionar dependência (atualiza pyproject.toml e uv.lock
 Não existe linter, formatter nem suíte de testes configurados. O código segue o estilo do Black/Ruff
 (linhas de até 88 colunas, aspas duplas, type hints com `X | None`).
 
-Atenção: `uv run fsss` grava a tela e cria arquivos em `data/`. Não rode isso só para "verificar
+Atenção: `uv run fsss` captura a tela de verdade e abre uma porta na rede. Não rode isso só para "verificar
 se funciona" sem o usuário pedir; para checar imports use `uv run python -c "import fsss"`.
 
 ## Pontos de atenção técnicos

@@ -7,8 +7,8 @@ A captura de tela usa [mss](https://github.com/BoboTiG/python-mss), a conversão
 de vídeo usam [PyAV](https://github.com/PyAV-Org/PyAV) e a transmissão em tempo real usará
 [aiortc](https://github.com/aiortc/aiortc) (WebRTC).
 
-> **Status:** em desenvolvimento. A captura e a gravação local já funcionam; a transmissão via
-> WebRTC ainda não foi implementada.
+> **Status:** em desenvolvimento. A captura, a gravação local e o compartilhamento de tela via
+> WebRTC (assistido no navegador) já funcionam.
 
 ## Funcionalidades
 
@@ -16,9 +16,9 @@ de vídeo usam [PyAV](https://github.com/PyAV-Org/PyAV) e a transmissão em temp
 - [x] Salvar um print de um monitor (JPG)
 - [x] Medir o desempenho da captura (ms por quadro e FPS máximo)
 - [x] Gravar um monitor em MP4 (H.264, sem áudio), com fps e escala configuráveis
-- [ ] Transmitir a tela via WebRTC (aiortc)
-- [ ] Receptor (navegador ou cliente)
-- [ ] Interface de linha de comando
+- [x] Transmitir a tela via WebRTC (aiortc), com sinalização HTTP (aiohttp)
+- [x] Receptor no navegador (página servida pelo próprio app)
+- [x] Interface de linha de comando básica (`--monitor`, `--fps`, `--scale`, `--host`, `--port`)
 
 ## Requisitos
 
@@ -45,8 +45,17 @@ uv run fsss
 uv run python -m fsss
 ```
 
-Por enquanto, o `main()` é um roteiro de teste: ele lista os monitores, mede o desempenho da captura
-do monitor 1 e grava 10 segundos desse monitor. Os arquivos gerados ficam em `data/`.
+O `main()` compartilha a tela: abre um servidor HTTP (porta 8080 por padrão) e quem quiser assistir
+acessa `http://<ip-da-máquina>:8080` no navegador. Ctrl+C encerra.
+
+```bash
+uv run fsss --monitor 1 --fps 30 --scale 0.5 --port 8080
+```
+
+Atenção: por padrão o servidor escuta em `0.0.0.0` e não tem autenticação; qualquer pessoa que
+alcance a porta vê a tela. Use `--host 127.0.0.1` para restringir à própria máquina. A sinalização
+não usa ICE incremental e a página usa um STUN público; fora da rede local pode ser preciso
+liberar a porta UDP/redirecionar portas (não há TURN).
 
 Também é possível usar o serviço diretamente:
 
